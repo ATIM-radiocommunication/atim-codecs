@@ -21,7 +21,7 @@ Documents marked (FR) are only available in French.
 
 | File | Version | Entry points |
 |---|---|---|
-| [acw-pw-codec.js](acw-pw-codec.js) | 1.0.0 | `decodeUplink`, `encodeDownlink`, `decodeDownlink` |
+| [acw-pw-codec.js](acw-pw-codec.js) | 1.1.0 | `decodeUplink`, `encodeDownlink`, `decodeDownlink` |
 
 The same file can be pasted as is into The Things Stack (TTN v3), ChirpStack v4 and ChirpStack v3. See [platform integration](../../docs/platforms.md).
 
@@ -95,6 +95,8 @@ A program is written `"HH:MM-HH:MM;days;mode"`, for example `"08:00-18:00;31;1"`
 - **Times are in UTC.** The product does not know the time zone: in Paris, 08:00 UTC is 09:00 in winter and 10:00 in summer.
 - **days**: sum of the active days, 0 to 127. Monday = 1, Tuesday = 2, Wednesday = 4, Thursday = 8, Friday = 16, Saturday = 32, Sunday = 64. Monday to Friday = 31, every day = 127, 0 = program disabled.
 - **mode**: 1 to 6 (see the modes table).
+- **Start and end**: `00:00` to `23:59` for the start, `00:01` to `24:00` for the end. The end time is excluded from the range: `"09:00-24:00"` stops at midnight sharp.
+- **A range cannot cross midnight.** The end time must be after the start time. The product accepts a range such as `"22:00-06:00"` or `"22:00-00:00"` but ignores it without any error, so the codec rejects it. To run until midnight, use `24:00`. To cross midnight, use two programs, for example `"22:00-24:00"` and then `"00:00-06:00"` on the next day.
 - The calendar only applies when `setPilotWireMode` is 0.
 
 To check the configuration, send `{"getPilotWireConfiguration": 1}`: the product answers with one or more command response frames carrying the `pilot_wire_mode`, `calendar_default_mode` and `program1` … `program7` fields.
@@ -223,6 +225,28 @@ All test vectors are in [examples.json](examples.json). They are run by `npm tes
 }
 ```
 
+**Program 3 read-back, until midnight (24:00)** – payload `8704e0070021c5a07f0103`, fPort 1
+
+```json
+{
+  "frame_type": "Response to a command frame",
+  "command": 4,
+  "program3": "09:00-24:00;127;1",
+  "program3_label": "Mon, Tue, Wed, Thu, Fri, Sat, Sun · 09:00-24:00 UTC · Comfort"
+}
+```
+
+**Program 3 read-back, range crossing midnight (ignored by the product)** – payload `8704e0070021c1e07f0103`, fPort 1
+
+```json
+{
+  "frame_type": "Response to a command frame",
+  "command": 4,
+  "program3": "09:00-08:00;127;1",
+  "program3_label": "Mon, Tue, Wed, Thu, Fri, Sat, Sun · 09:00-08:00 UTC · Comfort · ignored by the product (end before start)"
+}
+```
+
 **Timestamped command response** – payload `c7653c1a00042501`, fPort 1
 
 ```json
@@ -258,4 +282,6 @@ All test vectors are in [examples.json](examples.json). They are run by `npm tes
 | Program 1: every day, 09:15-20:00 UTC, comfort | `{"setProgram1":"09:15-20:00;127;1"}` | `de070022b4b07f0103` | 1 |
 | Program 2 disabled | `{"setProgram2":"08:00-18:00;0;3"}` | `df07001e0438000303` | 1 |
 | Program 1 as an object, 08:01-18:00 UTC | `{"setProgram1":{"start":"08:01","end":"18:00","days":127,"mode":1}}` | `de07001e14387f0103` | 1 |
+| Program 3: every day, 09:00-24:00 UTC, comfort | `{"setProgram3":"09:00-24:00;127;1"}` | `e0070021c5a07f0103` | 1 |
+| Program crossing midnight: rejected | `{"setProgram1":"22:00-06:00;127;1"}` | – (error) | |
 | Read the pilot wire configuration | `{"getPilotWireConfiguration":true}` | `c10a0425261e1f2021222324` | 1 |

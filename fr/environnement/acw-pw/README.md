@@ -19,7 +19,7 @@ Module LoRaWAN de pilotage des radiateurs électriques par fil pilote. Il appliq
 
 | Fichier | Version | Points d’entrée |
 |---|---|---|
-| [acw-pw-codec.js](acw-pw-codec.js) | 1.0.0 | `decodeUplink`, `encodeDownlink`, `decodeDownlink` |
+| [acw-pw-codec.js](acw-pw-codec.js) | 1.1.0 | `decodeUplink`, `encodeDownlink`, `decodeDownlink` |
 
 Le même fichier se colle tel quel dans The Things Stack (TTN v3), ChirpStack v4 et ChirpStack v3. Voir [intégration aux plateformes](../../docs/plateformes.md).
 
@@ -93,6 +93,8 @@ Un programme s’écrit `"HH:MM-HH:MM;jours;mode"`, par exemple `"08:00-18:00;31
 - **Heures en UTC.** Le produit ne connaît pas le fuseau horaire : en France, 08:00 UTC correspond à 09:00 en hiver et à 10:00 en été.
 - **jours** : somme des jours actifs, 0 à 127. Lundi = 1, mardi = 2, mercredi = 4, jeudi = 8, vendredi = 16, samedi = 32, dimanche = 64. Du lundi au vendredi = 31, tous les jours = 127, 0 = programme désactivé.
 - **mode** : 1 à 6 (voir le tableau des modes).
+- **Début et fin** : de `00:00` à `23:59` pour le début, de `00:01` à `24:00` pour la fin. L’heure de fin est exclue de la plage : `"09:00-24:00"` s’arrête à minuit pile.
+- **Une plage ne peut pas passer minuit.** L’heure de fin doit être après l’heure de début. Le produit accepte une plage comme `"22:00-06:00"` ou `"22:00-00:00"` mais l’ignore sans erreur : le codec la refuse. Pour aller jusqu’à minuit, utilisez `24:00`. Pour passer minuit, utilisez deux programmes, par exemple `"22:00-24:00"` puis `"00:00-06:00"` sur le jour suivant.
 - Le calendrier ne s’applique que si `setPilotWireMode` vaut 0.
 
 Pour vérifier la configuration, envoyez `{"getPilotWireConfiguration": 1}` : le produit répond par une ou plusieurs trames de réponse à une commande qui contiennent les champs `mode_fil_pilote`, `mode_defaut_calendrier` et `programme1` … `programme7`.
@@ -221,6 +223,28 @@ Tous les cas de test sont dans [examples.json](examples.json). Ils sont exécut�
 }
 ```
 
+**Relecture du programme 3, jusqu’à minuit (24:00)** – payload `8704e0070021c5a07f0103`, fPort 1
+
+```json
+{
+  "frame_type": "Réponse à une trame de commande",
+  "commande": 4,
+  "programme3": "09:00-24:00;127;1",
+  "programme3_libelle": "Lun, Mar, Mer, Jeu, Ven, Sam, Dim · 09:00-24:00 UTC · Confort"
+}
+```
+
+**Relecture du programme 3, plage qui passe minuit (ignorée par le produit)** – payload `8704e0070021c1e07f0103`, fPort 1
+
+```json
+{
+  "frame_type": "Réponse à une trame de commande",
+  "commande": 4,
+  "programme3": "09:00-08:00;127;1",
+  "programme3_libelle": "Lun, Mar, Mer, Jeu, Ven, Sam, Dim · 09:00-08:00 UTC · Confort · ignoré par le produit (fin avant le début)"
+}
+```
+
 **Réponse à une commande, horodatée** – payload `c7653c1a00042501`, fPort 1
 
 ```json
@@ -257,4 +281,6 @@ Tous les cas de test sont dans [examples.json](examples.json). Ils sont exécut�
 | Programme 1 : tous les jours, 09:15-20:00 UTC, confort | `{"setProgram1":"09:15-20:00;127;1"}` | `de070022b4b07f0103` | 1 |
 | Programme 2 désactivé | `{"setProgram2":"08:00-18:00;0;3"}` | `df07001e0438000303` | 1 |
 | Programme 1 sous forme d’objet, 08:01-18:00 UTC | `{"setProgram1":{"start":"08:01","end":"18:00","days":127,"mode":1}}` | `de07001e14387f0103` | 1 |
+| Programme 3 : tous les jours, 09:00-24:00 UTC, confort | `{"setProgram3":"09:00-24:00;127;1"}` | `e0070021c5a07f0103` | 1 |
+| Programme qui passe minuit : refusé | `{"setProgram1":"22:00-06:00;127;1"}` | – (erreur) | |
 | Relire la configuration du fil pilote | `{"getPilotWireConfiguration":true}` | `c10a0425261e1f2021222324` | 1 |

@@ -168,6 +168,42 @@
     }
   },
   {
+    "description": "Program 3 read-back, until midnight (24:00)",
+    "type": "uplink",
+    "input": {
+      "bytes": "8704e0070021c5a07f0103",
+      "fPort": 1
+    },
+    "output": {
+      "data": {
+        "frame_type": "Response to a command frame",
+        "command": 4,
+        "program3": "09:00-24:00;127;1",
+        "program3_label": "Mon, Tue, Wed, Thu, Fri, Sat, Sun · 09:00-24:00 UTC · Comfort"
+      },
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "description": "Program 3 read-back, range crossing midnight (ignored by the product)",
+    "type": "uplink",
+    "input": {
+      "bytes": "8704e0070021c1e07f0103",
+      "fPort": 1
+    },
+    "output": {
+      "data": {
+        "frame_type": "Response to a command frame",
+        "command": 4,
+        "program3": "09:00-08:00;127;1",
+        "program3_label": "Mon, Tue, Wed, Thu, Fri, Sat, Sun · 09:00-08:00 UTC · Comfort · ignored by the product (end before start)"
+      },
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
     "description": "Timestamped command response",
     "type": "uplink",
     "input": {
@@ -354,6 +390,38 @@
       "bytes": "de07001e14387f0103",
       "fPort": 1,
       "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "description": "Program 3: every day, 09:00-24:00 UTC, comfort",
+    "type": "downlink-encode",
+    "input": {
+      "data": {
+        "setProgram3": "09:00-24:00;127;1"
+      }
+    },
+    "output": {
+      "bytes": "e0070021c5a07f0103",
+      "fPort": 1,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "description": "Program crossing midnight: rejected",
+    "type": "downlink-encode",
+    "input": {
+      "data": {
+        "setProgram1": "22:00-06:00;127;1"
+      }
+    },
+    "output": {
+      "bytes": "",
+      "fPort": 1,
+      "errors": [
+        "setProgram1: the end time must be after the start time, a range cannot cross midnight (use 24:00 for midnight, or split the range into two programs)"
+      ],
       "warnings": []
     }
   },

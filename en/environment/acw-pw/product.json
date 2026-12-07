@@ -4,7 +4,7 @@
   "summary": "Pilot wire heating control",
   "family": "environment",
   "language": "en",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "codec": "acw-pw-codec.js",
   "examples": "examples.json",
   "image": "acw-pw.png",

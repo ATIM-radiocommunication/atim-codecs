@@ -1,6 +1,6 @@
 /**
  * ATIM ACW-PW – Pilot wire heating control
- * Codec version 1.0.0 – English output
+ * Codec version 1.1.0 – English output
  *
  * LoRaWAN Payload Codec API (TS013) entry points:
  *   decodeUplink(input)
@@ -1417,11 +1417,15 @@ function decodeProgram(value) {
     var minute_end = ((value[2] & 0x0F) << 8) | value[3];
     var mask_days = value[4] & 0x7F;
     var mode = value[5];
-    if (minute_start > 1439 || minute_end > 1439) return { text: null, label: "Program not configured" };
+    /* Fin à 1440 = 24:00 (minuit, fin de journée) */
+    if (minute_start > 1439 || minute_end > 1440) return { text: null, label: "Program not configured" };
     var range = formatHour(minute_start) + "-" + formatHour(minute_end);
+    var label = mask_days === 0 ? "Program disabled" : labelDays(mask_days) + " · " + range + " UTC · " + labelMode(mode);
+    /* Le produit ignore sans erreur une plage dont la fin n'est pas après le début (passage de minuit) */
+    if (mask_days !== 0 && minute_end <= minute_start) label += " · ignored by the product (end before start)";
     return {
         text: range + ";" + mask_days + ";" + mode,
-        label: mask_days === 0 ? "Program disabled" : labelDays(mask_days) + " · " + range + " UTC · " + labelMode(mode)
+        label: label
     };
 }
 
@@ -1510,6 +1514,8 @@ function readHour(text) {
     if (!m) return NaN;
     var hour = parseInt(m[1], 10);
     var minute = parseInt(m[2], 10);
+    /* 24:00 = minuit en fin de journée (1440 minutes), valable seulement comme heure de fin */
+    if (hour === 24 && minute === 0) return 1440;
     if (hour > 23 || minute > 59) return NaN;
     return hour * 60 + minute;
 }
@@ -1533,7 +1539,7 @@ function readProgram(value) {
     } else {
         return null;
     }
-    if (isNaN(minute_start) || isNaN(minute_end)) return null;
+    if (isNaN(minute_start) || isNaN(minute_end) || minute_start > 1439) return null;
     if (!(mask_days >= 0 && mask_days <= 127 && Math.floor(mask_days) === mask_days)) return null;
     if (!(mode >= 1 && mode <= 6 && Math.floor(mode) === mode)) return null;
     return { minute_start: minute_start, minute_end: minute_end, mask_days: mask_days, mode: mode };
@@ -1562,7 +1568,12 @@ function encodePilotWire(commands, bytes, errors) {
         if (!(name_command in commands)) continue;
         var program = readProgram(commands[name_command]);
         if (program === null) {
-            errors.push(name_command + ": expected \"HH:MM-HH:MM;days;mode\" in UTC, days 0-127, mode 1-6");
+            errors.push(name_command + ": expected \"HH:MM-HH:MM;days;mode\" in UTC (00:00 to 24:00), days 0-127, mode 1-6");
+            continue;
+        }
+        /* Le produit accepte mais ignore une plage dont la fin n'est pas après le début : on la refuse ici. */
+        if (program.minute_end <= program.minute_start) {
+            errors.push(name_command + ": the end time must be after the start time, a range cannot cross midnight (use 24:00 for midnight, or split the range into two programs)");
             continue;
         }
         bytes.push(0xC0 | (PARAM_PROGRAM_1 + number - 1), 7, 0,

@@ -186,6 +186,7 @@ const STRINGS = {
   'Dim': 'Sun',
   'Programme désactivé': 'Program disabled',
   'Programme non configuré': 'Program not configured',
+  ' · ignoré par le produit (fin avant le début)': ' · ignored by the product (end before start)',
   'Mode inconnu (': 'Unknown mode (',
   'Trame de commande incorrecte': 'Invalid downlink frame',
   'Commande inconnue ou incohérente': 'Unknown or inconsistent command',
@@ -608,6 +609,10 @@ const EXAMPLES_FR = {
   'Program 1: every day, 09:15-20:00 UTC, comfort': 'Programme 1 : tous les jours, 09:15-20:00 UTC, confort',
   'Program 2 disabled': 'Programme 2 désactivé',
   'Program 1 as an object, 08:01-18:00 UTC': 'Programme 1 sous forme d’objet, 08:01-18:00 UTC',
+  'Program 3 read-back, until midnight (24:00)': 'Relecture du programme 3, jusqu’à minuit (24:00)',
+  'Program 3 read-back, range crossing midnight (ignored by the product)': 'Relecture du programme 3, plage qui passe minuit (ignorée par le produit)',
+  'Program 3: every day, 09:00-24:00 UTC, comfort': 'Programme 3 : tous les jours, 09:00-24:00 UTC, confort',
+  'Program crossing midnight: rejected': 'Programme qui passe minuit : refusé',
   'Read the pilot wire configuration': 'Relire la configuration du fil pilote',
   // generic decoder (ACW-GENERIC)
   'Two temperature and humidity channels': 'Deux voies de température et d’humidité',

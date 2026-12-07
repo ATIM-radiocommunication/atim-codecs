@@ -1,6 +1,6 @@
 /**
  * ATIM ACW-PW – codec BACnet pour la passerelle MultiTech Conduit (mPower)
- * 1.0.0 – sortie en français
+ * 1.1.0 – sortie en français
  *
  * Fichier à importer avec <produit>-bacnet-definition.json (Payload Management > Sensor Definitions).
  * Il contient le codec français, suivi d'une couche BACnet qui ne garde que les propriétés
@@ -1425,11 +1425,15 @@ function decodeProgramme(valeur) {
     var minute_fin = ((valeur[2] & 0x0F) << 8) | valeur[3];
     var masque_jours = valeur[4] & 0x7F;
     var mode = valeur[5];
-    if (minute_debut > 1439 || minute_fin > 1439) return { texte: null, libelle: "Programme non configuré" };
+    /* Fin à 1440 = 24:00 (minuit, fin de journée) */
+    if (minute_debut > 1439 || minute_fin > 1440) return { texte: null, libelle: "Programme non configuré" };
     var plage = formatHeure(minute_debut) + "-" + formatHeure(minute_fin);
+    var libelle = masque_jours === 0 ? "Programme désactivé" : libelleJours(masque_jours) + " · " + plage + " UTC · " + libelleMode(mode);
+    /* Le produit ignore sans erreur une plage dont la fin n'est pas après le début (passage de minuit) */
+    if (masque_jours !== 0 && minute_fin <= minute_debut) libelle += " · ignoré par le produit (fin avant le début)";
     return {
         texte: plage + ";" + masque_jours + ";" + mode,
-        libelle: masque_jours === 0 ? "Programme désactivé" : libelleJours(masque_jours) + " · " + plage + " UTC · " + libelleMode(mode)
+        libelle: libelle
     };
 }
 
@@ -1518,6 +1522,8 @@ function lireHeure(texte) {
     if (!m) return NaN;
     var heure = parseInt(m[1], 10);
     var minute = parseInt(m[2], 10);
+    /* 24:00 = minuit en fin de journée (1440 minutes), valable seulement comme heure de fin */
+    if (heure === 24 && minute === 0) return 1440;
     if (heure > 23 || minute > 59) return NaN;
     return heure * 60 + minute;
 }
@@ -1541,7 +1547,7 @@ function lireProgramme(valeur) {
     } else {
         return null;
     }
-    if (isNaN(minute_debut) || isNaN(minute_fin)) return null;
+    if (isNaN(minute_debut) || isNaN(minute_fin) || minute_debut > 1439) return null;
     if (!(masque_jours >= 0 && masque_jours <= 127 && Math.floor(masque_jours) === masque_jours)) return null;
     if (!(mode >= 1 && mode <= 6 && Math.floor(mode) === mode)) return null;
     return { minute_debut: minute_debut, minute_fin: minute_fin, masque_jours: masque_jours, mode: mode };
@@ -1570,7 +1576,12 @@ function encodeFilPilote(commandes, bytes, errors) {
         if (!(nom_commande in commandes)) continue;
         var programme = lireProgramme(commandes[nom_commande]);
         if (programme === null) {
-            errors.push(nom_commande + ": expected \"HH:MM-HH:MM;days;mode\" in UTC, days 0-127, mode 1-6");
+            errors.push(nom_commande + ": expected \"HH:MM-HH:MM;days;mode\" in UTC (00:00 to 24:00), days 0-127, mode 1-6");
+            continue;
+        }
+        /* Le produit accepte mais ignore une plage dont la fin n'est pas après le début : on la refuse ici. */
+        if (programme.minute_fin <= programme.minute_debut) {
+            errors.push(nom_commande + ": the end time must be after the start time, a range cannot cross midnight (use 24:00 for midnight, or split the range into two programs)");
             continue;
         }
         bytes.push(0xC0 | (PARAM_PROGRAMME_1 + numero - 1), 7, 0,

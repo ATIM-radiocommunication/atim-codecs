@@ -168,6 +168,42 @@
     }
   },
   {
+    "description": "Relecture du programme 3, jusqu’à minuit (24:00)",
+    "type": "uplink",
+    "input": {
+      "bytes": "8704e0070021c5a07f0103",
+      "fPort": 1
+    },
+    "output": {
+      "data": {
+        "frame_type": "Réponse à une trame de commande",
+        "commande": 4,
+        "programme3": "09:00-24:00;127;1",
+        "programme3_libelle": "Lun, Mar, Mer, Jeu, Ven, Sam, Dim · 09:00-24:00 UTC · Confort"
+      },
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "description": "Relecture du programme 3, plage qui passe minuit (ignorée par le produit)",
+    "type": "uplink",
+    "input": {
+      "bytes": "8704e0070021c1e07f0103",
+      "fPort": 1
+    },
+    "output": {
+      "data": {
+        "frame_type": "Réponse à une trame de commande",
+        "commande": 4,
+        "programme3": "09:00-08:00;127;1",
+        "programme3_libelle": "Lun, Mar, Mer, Jeu, Ven, Sam, Dim · 09:00-08:00 UTC · Confort · ignoré par le produit (fin avant le début)"
+      },
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
     "description": "Réponse à une commande, horodatée",
     "type": "uplink",
     "input": {
@@ -369,6 +405,38 @@
       "bytes": "de07001e14387f0103",
       "fPort": 1,
       "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "description": "Programme 3 : tous les jours, 09:00-24:00 UTC, confort",
+    "type": "downlink-encode",
+    "input": {
+      "data": {
+        "setProgram3": "09:00-24:00;127;1"
+      }
+    },
+    "output": {
+      "bytes": "e0070021c5a07f0103",
+      "fPort": 1,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "description": "Programme qui passe minuit : refusé",
+    "type": "downlink-encode",
+    "input": {
+      "data": {
+        "setProgram1": "22:00-06:00;127;1"
+      }
+    },
+    "output": {
+      "bytes": "",
+      "fPort": 1,
+      "errors": [
+        "setProgram1: the end time must be after the start time, a range cannot cross midnight (use 24:00 for midnight, or split the range into two programs)"
+      ],
       "warnings": []
     }
   },
